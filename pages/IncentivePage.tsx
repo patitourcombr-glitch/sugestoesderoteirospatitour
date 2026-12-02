@@ -5,8 +5,7 @@ import {
   Award, 
   Mail, 
   Instagram, 
-  Phone,
-  Bus
+  Phone
 } from 'lucide-react';
 
 interface IncentivePageProps {
@@ -18,7 +17,7 @@ const IncentivePage: React.FC<IncentivePageProps> = ({ onBack }) => {
 
   const handleWhatsApp = (message: string = 'Olá! Me interessei pelas Viagens de Incentivo para minha equipe. Poderia me passar mais detalhes?') => {
     const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -138,7 +137,7 @@ const IncentivePage: React.FC<IncentivePageProps> = ({ onBack }) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-10">
             <div className="lg:col-span-5 order-2 lg:order-1">
               <img 
-                src="https://patitour.com.br/wp-content/uploads/2025/10/REESCREVA-SE-26.png" 
+                src="https://raw.githubusercontent.com/easybyzcreator/imagens/7b0b2d917084ccca5aad21c132ecf7163c088dfc/REESCREVA-SE%20!!%20(26).png" 
                 alt="Rafting" 
                 className="rounded-2xl shadow-lg w-full h-64 md:h-80 object-cover -rotate-2"
               />
@@ -193,8 +192,12 @@ const IncentivePage: React.FC<IncentivePageProps> = ({ onBack }) => {
 
         {/* Patitour Green Card (Image 6) */}
         <section className="bg-primary rounded-[2rem] md:rounded-[3.5rem] p-10 md:p-20 text-center text-white space-y-8 md:space-y-12 shadow-2xl">
-          <div className="bg-white w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center mx-auto text-primary shadow-inner">
-            <Bus size={32} />
+          <div className="bg-[#143d24] border border-white/20 w-20 h-20 md:w-24 md:h-24 rounded-full flex items-center justify-center mx-auto shadow-inner overflow-hidden p-1">
+            <img
+              src="https://raw.githubusercontent.com/easybyzcreator/imagens/454a1719078a34dbeb3e2284c72977c52d246f3c/logo%20patitour%20-%20fundo%20transp.png"
+              alt="Logo Pati Tour"
+              className="w-full h-full object-contain scale-110"
+            />
           </div>
           <h3 className="text-4xl md:text-7xl font-display font-black uppercase tracking-tighter leading-none">A PATITOUR</h3>
           

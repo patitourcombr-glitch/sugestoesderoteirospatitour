@@ -9,7 +9,7 @@ interface Fundamental2PageProps {
 
 const Fundamental2Page: React.FC<Fundamental2PageProps> = ({ onBack }) => {
   const whatsappNumber = "5519997474575";
-  const defaultImageUrl = "https://patitour.com.br/wp-content/uploads/2025/05/REESCREVA-SE-42.png";
+  const defaultImageUrl = "https://raw.githubusercontent.com/easybyzcreator/imagens/7b0b2d917084ccca5aad21c132ecf7163c088dfc/REESCREVA-SE%20!!%20(50).png";
   const { items: itineraries } = useCategoryItineraries('fundamental2');
 
   const handleWhatsAppClick = (itineraryTitle?: string) => {

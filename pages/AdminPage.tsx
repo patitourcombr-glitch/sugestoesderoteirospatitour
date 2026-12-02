@@ -23,7 +23,7 @@ import {
   isValidSafeUrl,
   seedDefaultItineraries,
   subscribeItineraries,
-  updateItinerary,
+  syncEditedItineraryAcrossCategories,
 } from '../services/itinerariesService';
 import {
   fetchAdminPasscodeStatus,
@@ -45,6 +45,14 @@ const CATEGORIES: ItineraryCategory[] = [
   'fundamental2',
   'ensinoMedio',
 ];
+
+function normalizeTitleKey(title: string): string {
+  return title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 const AdminPage: React.FC<AdminPageProps> = ({ onExitAdmin }) => {
   const [initLoading, setInitLoading] = useState(true);
@@ -73,9 +81,9 @@ const AdminPage: React.FC<AdminPageProps> = ({ onExitAdmin }) => {
   // Modal / Form state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ItineraryItem | null>(null);
+  const [editingSiblings, setEditingSiblings] = useState<ItineraryItem[]>([]);
+  const [applyTextToSiblings, setApplyTextToSiblings] = useState(false);
   const [formTitle, setFormTitle] = useState('');
-  const [formCategory, setFormCategory] =
-    useState<ItineraryCategory>('maternal');
   const [formCategories, setFormCategories] = useState<ItineraryCategory[]>([
     'maternal',
   ]);
@@ -236,8 +244,9 @@ const AdminPage: React.FC<AdminPageProps> = ({ onExitAdmin }) => {
     const initialCategory: ItineraryCategory =
       selectedCategory === 'all' ? 'maternal' : selectedCategory;
     setEditingItem(null);
+    setEditingSiblings([]);
+    setApplyTextToSiblings(false);
     setFormTitle('');
-    setFormCategory(initialCategory);
     setFormCategories([initialCategory]);
     setFormDescription('');
     setFormSite('');
@@ -246,17 +255,27 @@ const AdminPage: React.FC<AdminPageProps> = ({ onExitAdmin }) => {
   };
 
   const openEditModal = (item: ItineraryItem) => {
+    const key = normalizeTitleKey(item.title);
+    const matchingSiblings = items.filter(
+      (i) => normalizeTitleKey(i.title) === key
+    );
+    const siblings = matchingSiblings.length > 0 ? matchingSiblings : [item];
+    const presentCategories = Array.from(
+      new Set([item.category, ...siblings.map((s) => s.category)])
+    );
+
     setEditingItem(item);
+    setEditingSiblings(siblings);
+    setApplyTextToSiblings(false);
     setFormTitle(item.title);
-    setFormCategory(item.category);
-    setFormCategories([item.category]);
+    setFormCategories(presentCategories);
     setFormDescription(item.description);
     setFormSite(item.site || '');
     setFormError(null);
     setIsModalOpen(true);
   };
 
-  const toggleCreateCategory = (cat: ItineraryCategory) => {
+  const toggleFormCategory = (cat: ItineraryCategory) => {
     setFormCategories((prev) =>
       prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
     );
@@ -266,7 +285,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ onExitAdmin }) => {
     e.preventDefault();
     setFormError(null);
 
-    if (!editingItem && formCategories.length === 0) {
+    if (formCategories.length === 0) {
       setFormError('Selecione pelo menos uma categoria.');
       return;
     }
@@ -286,13 +305,16 @@ const AdminPage: React.FC<AdminPageProps> = ({ onExitAdmin }) => {
     setSaving(true);
     try {
       if (editingItem?.id) {
-        await updateItinerary(editingItem.id, {
+        await syncEditedItineraryAcrossCategories({
+          primaryItem: editingItem,
+          siblingItems: editingSiblings,
+          targetCategories: formCategories,
           title: formTitle,
           description: formDescription,
           site: formSite,
-          category: formCategory,
+          applyTextToAllSiblings: applyTextToSiblings,
         });
-        showToast('success', 'Local atualizado com sucesso!');
+        showToast('success', 'Local e categorias atualizados com sucesso!');
       } else {
         const count = await createItinerariesForCategories({
           title: formTitle,
@@ -848,62 +870,63 @@ const AdminPage: React.FC<AdminPageProps> = ({ onExitAdmin }) => {
             )}
 
             <form onSubmit={handleSaveForm} className="space-y-4">
-              {editingItem ? (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                    Categoria *
-                  </label>
-                  <select
-                    value={formCategory}
-                    onChange={(e) =>
-                      setFormCategory(e.target.value as ItineraryCategory)
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {CATEGORY_LABELS[cat]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-2">
-                    Categorias * (marque uma ou mais)
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {CATEGORIES.map((cat) => {
-                      const checked = formCategories.includes(cat);
-                      return (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => toggleCreateCategory(cat)}
-                          className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-bold transition-all text-left ${
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-2">
+                  Categorias * (marque onde este local deve aparecer)
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {CATEGORIES.map((cat) => {
+                    const checked = formCategories.includes(cat);
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => toggleFormCategory(cat)}
+                        className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-bold transition-all text-left ${
+                          checked
+                            ? 'bg-primary text-white border-primary shadow-sm'
+                            : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-primary/40'
+                        }`}
+                      >
+                        <span
+                          className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 border ${
                             checked
-                              ? 'bg-primary text-white border-primary shadow-sm'
-                              : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-primary/40'
+                              ? 'bg-white text-primary border-white'
+                              : 'bg-white border-gray-300'
                           }`}
                         >
-                          <span
-                            className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 border ${
-                              checked
-                                ? 'bg-white text-primary border-white'
-                                : 'bg-white border-gray-300'
-                            }`}
-                          >
-                            {checked && <Check size={12} strokeWidth={3} />}
-                          </span>
-                          <span className="truncate">
-                            {CATEGORY_LABELS[cat]}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                          {checked && <Check size={12} strokeWidth={3} />}
+                        </span>
+                        <span className="truncate">
+                          {CATEGORY_LABELS[cat]}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
+
+                {editingItem &&
+                  editingSiblings.some(
+                    (s) =>
+                      s.id !== editingItem.id &&
+                      formCategories.includes(s.category)
+                  ) && (
+                    <label className="mt-3 flex items-start gap-2.5 bg-gray-50 border border-gray-200 rounded-xl p-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={applyTextToSiblings}
+                        onChange={(e) =>
+                          setApplyTextToSiblings(e.target.checked)
+                        }
+                        className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary"
+                      />
+                      <span className="text-[11px] text-gray-600 font-semibold leading-snug">
+                        Aplicar alterações de nome, descrição e site também às
+                        outras categorias já existentes deste local
+                      </span>
+                    </label>
+                  )}
+              </div>
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1.5">

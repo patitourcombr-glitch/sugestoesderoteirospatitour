@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { 
   Map, 
   Compass, 
@@ -13,20 +13,95 @@ import {
   Mail, 
   MapPin,
   Users,
-  Target,
-  Accessibility
+  Search,
+  X,
+  Globe,
+  MessageCircle
 } from 'lucide-react';
+import { CATEGORY_LABELS, ItineraryCategory } from '../types';
+import { useAllItineraries } from '../hooks/useAllItineraries';
+import { isValidSafeUrl } from '../services/itinerariesService';
 
 interface HomePageProps {
   setActiveTab?: (tab: string) => void;
 }
 
+function normalizeSearchText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 const HomePage: React.FC<HomePageProps> = ({ setActiveTab }) => {
   const whatsappNumber = "5519997474575";
+  const { items: allItineraries } = useAllItineraries();
+  const [routeSearch, setRouteSearch] = useState('');
+
+  const groupedSearchResults = useMemo<
+    Array<{
+      title: string;
+      description: string;
+      site: string;
+      categories: ItineraryCategory[];
+    }>
+  >(() => {
+    const q = normalizeSearchText(routeSearch);
+    if (!q) return [];
+
+    const matched = allItineraries.filter(
+      (item) =>
+        normalizeSearchText(item.title).includes(q) ||
+        normalizeSearchText(item.description).includes(q)
+    );
+
+    const byTitle = new Map<
+      string,
+      {
+        title: string;
+        description: string;
+        site: string;
+        categories: ItineraryCategory[];
+      }
+    >();
+
+    for (const item of matched) {
+      const key = normalizeSearchText(item.title);
+      const existing = byTitle.get(key);
+      if (existing) {
+        if (!existing.categories.includes(item.category)) {
+          existing.categories.push(item.category);
+        }
+        if (!existing.site && item.site) {
+          existing.site = item.site;
+        }
+      } else {
+        byTitle.set(key, {
+          title: item.title,
+          description: item.description,
+          site: item.site,
+          categories: [item.category],
+        });
+      }
+    }
+
+    const list: Array<{
+      title: string;
+      description: string;
+      site: string;
+      categories: ItineraryCategory[];
+    }> = [];
+    byTitle.forEach((value) => {
+      list.push(value);
+    });
+    list.sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+    return list;
+  }, [allItineraries, routeSearch]);
 
   const handleWhatsApp = (message: string = 'Olá! Gostaria de saber mais sobre a Pati Tour.') => {
     const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -36,11 +111,11 @@ const HomePage: React.FC<HomePageProps> = ({ setActiveTab }) => {
       <section className="relative w-full h-[550px] md:h-[650px] bg-black overflow-hidden">
         <div className="absolute inset-0">
           <img 
-            src="https://patitour.com.br/wp-content/uploads/2025/05/REESCREVA-SE-69-1536x864.png" 
+            src="https://raw.githubusercontent.com/easybyzcreator/imagens/9be88b1e2ac52831e769144352f9b659404a72b4/REESCREVA-SE%20!!%20(44).png" 
             alt="Fundo Hero" 
-            className="w-full h-full object-cover opacity-50"
+            className="w-full h-full object-cover opacity-55"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-transparent to-transparent"></div>
+          <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent"></div>
         </div>
 
         <div className="relative z-10 h-full max-w-7xl mx-auto px-6 flex flex-col justify-center">
@@ -65,7 +140,7 @@ const HomePage: React.FC<HomePageProps> = ({ setActiveTab }) => {
                 Preciso de ajuda
               </button>
               <button 
-                onClick={() => handleWhatsApp('Olá! Vi a apresentação inicial das sugestões de estudo do meio e gostaria de solicitar um orçamento para minha escola.')}
+                onClick={() => handleWhatsApp('Olá Pati! Vi a apresentação inicial das sugestões de estudo do meio e gostaria de solicitar um orçamento para minha escola.')}
                 className="bg-transparent border border-white/20 backdrop-blur-md text-white font-black py-4 px-10 rounded hover:bg-white/10 transition-all active:scale-95 text-sm uppercase tracking-wider"
               >
                 Quero um orçamento
@@ -125,7 +200,7 @@ const HomePage: React.FC<HomePageProps> = ({ setActiveTab }) => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-24 items-start">
             <div className="relative">
               <img 
-                src="https://patitour.com.br/wp-content/uploads/2025/06/REESCREVA-SE-98.png" 
+                src="https://raw.githubusercontent.com/easybyzcreator/imagens/7b0b2d917084ccca5aad21c132ecf7163c088dfc/REESCREVA-SE%20!!%20(56).png" 
                 alt="Como podemos ajudar" 
                 className="rounded-3xl shadow-xl w-full object-cover h-[480px]"
               />
@@ -239,7 +314,7 @@ const HomePage: React.FC<HomePageProps> = ({ setActiveTab }) => {
             <div className="flex justify-center lg:justify-start">
               <div className="bg-white p-4 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.15)] rounded-sm inline-block">
                 <img 
-                  src="https://patitour.com.br/wp-content/uploads/2025/10/REESCREVA-SE-27.png" 
+                  src="https://raw.githubusercontent.com/easybyzcreator/imagens/7b0b2d917084ccca5aad21c132ecf7163c088dfc/REESCREVA-SE%20!!%20(27).png" 
                   alt="Equipe Patitour Incentivo" 
                   className="max-w-full h-auto block border border-gray-50"
                 />
@@ -322,14 +397,14 @@ const HomePage: React.FC<HomePageProps> = ({ setActiveTab }) => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
                   <div className="flex items-center gap-4 p-5 border-l-[6px] border-[#1a4d2e] bg-white rounded-xl shadow-[0_4px_20px_rgba(0,0,0,0.05)] transition-transform hover:-translate-y-1">
-                    <img src="https://patitour.com.br/wp-content/uploads/2025/11/POSTS-PATIBLOG-E-GPT-48-2.png" alt="Patricia" className="w-14 h-14 rounded-full object-cover border-2 border-white shadow-sm" />
+                    <img src="https://raw.githubusercontent.com/easybyzcreator/imagens/7b0b2d917084ccca5aad21c132ecf7163c088dfc/patiii.jpg" alt="Patricia" className="w-14 h-14 rounded-full object-cover object-top border-2 border-white shadow-sm flex-shrink-0" />
                     <div className="space-y-0.5">
                       <h4 className="text-[#1a4d2e] font-black text-sm uppercase tracking-tight">Patricia Guimarães</h4>
                       <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">CEO & COMERCIAL</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-4 p-5 border-l-[6px] border-[#f4d03f] bg-white rounded-xl shadow-[0_4px_20px_rgba(0,0,0,0.05)] transition-transform hover:-translate-y-1">
-                    <img src="https://patitour.com.br/wp-content/uploads/2025/05/patriciagguimaraes-34.png" alt="Giceli" className="w-14 h-14 rounded-full object-cover border-2 border-white shadow-sm" />
+                    <img src="https://raw.githubusercontent.com/easybyzcreator/imagens/ded9969826b0d4ea72a107884f71ea83ca03be1c/gi.png" alt="Giceli" className="w-14 h-14 rounded-full object-cover object-top border-2 border-white shadow-sm flex-shrink-0" />
                     <div className="space-y-0.5">
                       <h4 className="text-[#1a4d2e] font-black text-sm uppercase tracking-tight">Giceli Zambom</h4>
                       <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-tight">COORDENADORA DE OPERAÇÕES</p>
@@ -340,7 +415,7 @@ const HomePage: React.FC<HomePageProps> = ({ setActiveTab }) => {
 
               <div className="lg:col-span-5 relative h-full min-h-[450px]">
                 <img 
-                  src="https://patitour.com.br/wp-content/uploads/2025/06/REESCREVA-SE-99.png" 
+                  src="https://raw.githubusercontent.com/easybyzcreator/imagens/7b0b2d917084ccca5aad21c132ecf7163c088dfc/REESCREVA-SE%20!!%20(57).png" 
                   alt="Aprendizado em sala de aula" 
                   className="w-full h-full object-cover rounded-3xl shadow-2xl"
                 />
@@ -350,10 +425,16 @@ const HomePage: React.FC<HomePageProps> = ({ setActiveTab }) => {
         </div>
       </section>
 
-      {/* SECTION 7: ACESSIBILIDADE - NO BACKGROUND IMAGE */}
+      {/* SECTION 7: ACESSIBILIDADE */}
       <section className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-6">
           <div className="bg-[#051c0f] rounded-[2.5rem] md:rounded-[3rem] p-10 md:p-20 text-white relative overflow-hidden shadow-2xl min-h-[500px] flex items-center">
+            <img
+              src="https://raw.githubusercontent.com/easybyzcreator/imagens/9be88b1e2ac52831e769144352f9b659404a72b4/REESCREVA-SE%20!!%20(43).png"
+              alt="Turismo acessível para todos"
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#051c0f]/95 via-[#051c0f]/80 to-[#051c0f]/45" />
             
             <div className="relative z-10 max-w-2xl space-y-10">
               <div className="inline-block">
@@ -385,10 +466,134 @@ const HomePage: React.FC<HomePageProps> = ({ setActiveTab }) => {
       {/* SECTION 8: SUGESTÕES DE ROTEIRO */}
       <section className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-6">
-          <div className="mb-12">
+          <div className="mb-8">
             <h2 className="text-2xl font-black text-[#1a4d2e] uppercase tracking-wider mb-2 font-display">SUGESTÕES DE ROTEIRO</h2>
-            <p className="text-gray-400 text-[10px] font-bold uppercase tracking-widest">SELECIONE UMA CATEGORIA ABAIXO</p>
+            <p className="text-gray-400 text-[10px] font-bold uppercase tracking-widest">BUSQUE UM ROTEIRO PELO NOME OU SELECIONE UMA CATEGORIA ABAIXO</p>
             <div className="h-[1px] w-full bg-gray-100 mt-6"></div>
+          </div>
+
+          {/* Filtro de busca rápida pelo nome do roteiro */}
+          <div className="mb-10">
+            <div className="bg-gray-50 p-3 md:p-4 rounded-2xl border border-gray-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="relative flex-1">
+                <Search
+                  size={18}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+                />
+                <input
+                  type="text"
+                  value={routeSearch}
+                  onChange={(e) => setRouteSearch(e.target.value)}
+                  placeholder="Já sabe o nome do roteiro? Digite aqui (ex: Aquário, Catavento, Zooparque)..."
+                  aria-label="Buscar roteiro pelo nome"
+                  className="w-full pl-10 pr-10 py-3 rounded-xl bg-white border border-gray-200 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                />
+                {routeSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setRouteSearch('')}
+                    aria-label="Limpar busca"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+              {routeSearch.trim() && (
+                <span className="text-xs font-bold text-primary px-2 whitespace-nowrap">
+                  {groupedSearchResults.length}{' '}
+                  {groupedSearchResults.length === 1 ? 'local encontrado' : 'locais encontrados'}
+                </span>
+              )}
+            </div>
+
+            {routeSearch.trim() && (
+              <div className="mt-6">
+                {groupedSearchResults.length === 0 ? (
+                  <div className="bg-gray-50 rounded-2xl p-8 text-center border border-gray-100 space-y-2">
+                    <p className="text-gray-500 text-sm font-semibold">
+                      Nenhum roteiro encontrado para &ldquo;{routeSearch}&rdquo;.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setRouteSearch('')}
+                      className="text-xs font-bold text-primary hover:underline"
+                    >
+                      Limpar busca
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {groupedSearchResults.slice(0, 12).map((item) => {
+                      const hasValidSite = Boolean(item.site && isValidSafeUrl(item.site));
+                      return (
+                        <div
+                          key={item.title}
+                          className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 flex flex-col justify-between gap-4 hover:shadow-xl transition-all"
+                        >
+                          <div className="space-y-3">
+                            <div className="flex flex-wrap gap-1.5">
+                              {item.categories.map((cat) => (
+                                <button
+                                  key={cat}
+                                  type="button"
+                                  onClick={() => setActiveTab?.(cat)}
+                                  className="bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-md transition-colors"
+                                >
+                                  {CATEGORY_LABELS[cat]}
+                                </button>
+                              ))}
+                            </div>
+                            <h4 className="text-primary font-bold text-base leading-snug">
+                              {item.title}
+                            </h4>
+                            <p className="text-gray-500 text-xs leading-relaxed">
+                              {item.description}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-col gap-2.5 pt-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleWhatsApp(
+                                  `Olá, Pati! Me interessei pelo roteiro "${item.title}" e gostaria de um orçamento.`
+                                )
+                              }
+                              className="flex items-center justify-center gap-2 bg-[#1a4d2e] text-white py-2.5 px-4 rounded-xl text-[11px] font-bold uppercase hover:bg-primary-light active:scale-95 transition-all shadow-md shadow-primary/20"
+                            >
+                              <MessageCircle size={15} />
+                              QUERO ESSE
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                hasValidSite &&
+                                window.open(item.site, '_blank', 'noopener,noreferrer')
+                              }
+                              disabled={!hasValidSite}
+                              className={`flex items-center justify-center gap-2 border-2 border-gray-100 py-2.5 px-4 rounded-xl text-[11px] font-bold uppercase transition-all ${
+                                hasValidSite
+                                  ? 'text-gray-500 hover:bg-gray-50 hover:border-gray-200 active:scale-95'
+                                  : 'text-gray-200 cursor-not-allowed'
+                              }`}
+                            >
+                              <Globe size={15} />
+                              SITE
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {groupedSearchResults.length > 12 && (
+                  <p className="text-center text-xs text-gray-400 font-semibold mt-4">
+                    Mostrando os primeiros 12 resultados. Refine a busca para ver mais opções específicas.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-20">
@@ -496,11 +701,23 @@ const HomePage: React.FC<HomePageProps> = ({ setActiveTab }) => {
                 <MapPin size={16} className="text-[#f4d03f]" />
                 <span className="text-[11px] text-gray-400">Americana, SP</span>
               </div>
+              <a
+                href="https://www.patitour.com.br"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 group hover:opacity-90 transition-opacity"
+              >
+                <Globe size={16} className="text-[#f4d03f]" />
+                <span className="text-[11px] text-gray-400 group-hover:text-white transition-colors">www.patitour.com.br</span>
+              </a>
               <div className="flex items-center gap-2 group cursor-pointer" onClick={() => window.location.href = 'mailto:patricia@patitour.com.br'}>
                 <Mail size={16} className="text-[#f4d03f]" />
                 <span className="text-[11px] text-gray-400">patricia@patitour.com.br</span>
               </div>
-              <div className="flex items-center gap-2 group cursor-pointer" onClick={() => handleWhatsApp()}>
+              <div
+                className="flex items-center gap-2 group cursor-pointer"
+                onClick={() => handleWhatsApp('Olá Pati, estou navegando na página de sugestões de roteiros e gostaria de mais informações. Você pode me ajudar?')}
+              >
                 <Phone size={16} className="text-[#f4d03f]" />
                 <span className="text-[11px] text-gray-400 font-bold">(19) 99747-4575</span>
               </div>

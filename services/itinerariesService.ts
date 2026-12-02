@@ -164,6 +164,80 @@ export async function updateItinerary(
   }
 }
 
+export async function syncEditedItineraryAcrossCategories(params: {
+  primaryItem: ItineraryItem;
+  siblingItems: ItineraryItem[];
+  targetCategories: ItineraryCategory[];
+  title: string;
+  description: string;
+  site: string;
+  applyTextToAllSiblings: boolean;
+}): Promise<void> {
+  const uniqueTargets = Array.from(new Set(params.targetCategories));
+  if (uniqueTargets.length === 0) {
+    throw new Error('Selecione pelo menos uma categoria.');
+  }
+
+  const cleanBase = normalizePayload({
+    title: params.title,
+    description: params.description,
+    site: params.site,
+    category: uniqueTargets[0],
+  });
+
+  const existingByCategory = new Map<ItineraryCategory, ItineraryItem>();
+  for (const sib of params.siblingItems) {
+    if (sib.id && !existingByCategory.has(sib.category)) {
+      existingByCategory.set(sib.category, sib);
+    }
+  }
+  if (params.primaryItem.id) {
+    existingByCategory.set(params.primaryItem.category, params.primaryItem);
+  }
+
+  const batch = writeBatch(db);
+
+  // 1. Delete categories that were unchecked
+  for (const [cat, docItem] of existingByCategory.entries()) {
+    if (!uniqueTargets.includes(cat) && docItem.id) {
+      batch.delete(doc(db, COLLECTION_NAME, docItem.id));
+    }
+  }
+
+  // 2. Update kept categories or create newly checked categories
+  for (const cat of uniqueTargets) {
+    const existingDoc = existingByCategory.get(cat);
+    if (existingDoc?.id) {
+      const isPrimary = existingDoc.id === params.primaryItem.id;
+      if (isPrimary || params.applyTextToAllSiblings) {
+        batch.update(doc(db, COLLECTION_NAME, existingDoc.id), {
+          title: cleanBase.title,
+          description: cleanBase.description,
+          site: cleanBase.site,
+          category: cat,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } else {
+      const newRef = doc(collection(db, COLLECTION_NAME));
+      batch.set(newRef, {
+        title: cleanBase.title,
+        description: cleanBase.description,
+        site: cleanBase.site,
+        category: cat,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, COLLECTION_NAME);
+  }
+}
+
 export async function deleteItinerary(id: string): Promise<void> {
   const path = `${COLLECTION_NAME}/${id}`;
   try {
